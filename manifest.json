@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "FrameRip – Video Frame Extractor",
+  "version": "1.3.0",
+  "description": "Extract frames from offline videos at custom intervals or timestamps. Export as PNG/JPG/WebP, ZIP or PDF.",
+  "permissions": ["storage", "tabs", "windows"],
+  "action": {
+    "default_title": "Open FrameRip",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["popup.html", "popup.js", "zip.js", "pdf.js", "icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
