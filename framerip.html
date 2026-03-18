@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FrameRip — Video Frame Extractor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Base ─────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:    #0C0C10;
+  --ink2:   #131318;
+  --ink3:   #1B1B22;
+  --ink4:   #24242E;
+  --line:   #2E2E3A;
+  --line2:  #3A3A48;
+  --muted:  #5C5C72;
+  --soft:   #8A8AA8;
+  --text:   #E2E2EE;
+  --bright: #F0F0FA;
+  --gold:   #E8A93C;
+  --gold2:  #F5C76A;
+  --gold-bg:rgba(232,169,60,.08);
+  --gold-border:rgba(232,169,60,.25);
+  --success:#4ADE80;
+  --danger: #F87171;
+  --accent: #8B7CF8;
+  --r:      8px;
+  --r2:     12px;
+  --r3:     16px;
+}
+
+html{scroll-behavior:smooth}
+body{
+  background:var(--ink);
+  color:var(--text);
+  font-family:'Manrope',sans-serif;
+  font-size:14px;
+  line-height:1.6;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── Noise grain overlay ──────────────────────────────────────────────────── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0;opacity:.6;
+}
+
+/* ── Typography ───────────────────────────────────────────────────────────── */
+h1,h2,h3{font-family:'Syne',sans-serif;letter-spacing:-.02em}
+code,pre,.mono{font-family:'JetBrains Mono',monospace}
+
+/* ── Layout ───────────────────────────────────────────────────────────────── */
+.page{
+  position:relative;z-index:1;
+  max-width:940px;
+  margin:0 auto;
+  padding:0 24px 80px;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+.site-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:28px 0 32px;
+  border-bottom:1px solid var(--line);
+  margin-bottom:48px;
+}
+.logo-row{display:flex;align-items:center;gap:14px}
+.logo-mark{
+  width:42px;height:42px;
+  background:linear-gradient(135deg,#1a1a28 0%,#2a2040 100%);
+  border:1px solid var(--line2);
+  border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.logo-mark::before{
+  content:'';position:absolute;
+  width:24px;height:3px;background:var(--gold);
+  border-radius:2px;top:50%;left:50%;
+  transform:translate(-50%,-50%) rotate(-8deg);
+  box-shadow:0 -7px 0 1px rgba(232,169,60,.3),0 7px 0 1px rgba(232,169,60,.3);
+}
+.logo-mark::after{
+  content:'▶';
+  position:absolute;font-size:9px;color:var(--gold);
+  right:7px;bottom:7px;
+}
+.brand{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.brand span{color:var(--gold)}
+.tagline{font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:1px}
+.version-chip{
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  padding:4px 10px;
+  background:var(--ink3);border:1px solid var(--line2);
+  border-radius:99px;color:var(--soft);
+  letter-spacing:.04em;
+}
+
+/* ── Drop Zone ────────────────────────────────────────────────────────────── */
+.drop-zone{
+  border:1.5px dashed var(--line2);
+  border-radius:var(--r3);
+  background:var(--ink2);
+  padding:52px 32px;
+  text-align:center;
+  cursor:pointer;
+  transition:border-color .2s, background .2s, transform .15s;
+  position:relative;
+  overflow:hidden;
+  margin-bottom:32px;
+}
+.drop-zone::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 60% 50% at 50% 0%, rgba(232,169,60,.06), transparent);
+  pointer-events:none;
+}
+.drop-zone:hover,.drop-zone.dragover{
+  border-color:var(--gold);
+  background:rgba(232,169,60,.04);
+}
+.drop-zone:hover .drop-icon,.drop-zone.dragover .drop-icon{transform:translateY(-3px) scale(1.05)}
+.drop-icon{
+  font-size:44px;margin-bottom:14px;display:block;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+  filter:drop-shadow(0 4px 16px rgba(232,169,60,.3));
+}
+.drop-title{
+  font-family:'Syne',sans-serif;
+  font-size:20px;font-weight:700;
+  color:var(--bright);margin-bottom:6px;
+}
+.drop-sub{font-size:13px;color:var(--muted);margin-bottom:4px}
+.drop-formats{
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;color:var(--muted);
+  margin-top:10px;letter-spacing:.06em;
+}
+.drop-file-name{
+  font-family:'JetBrains Mono',monospace;
+  font-size:12px;color:var(--gold);
+  margin-top:10px;word-break:break-all;
+}
+#video-file-input{display:none}
+
+/* ── Video Preview ────────────────────────────────────────────────────────── */
+#video-preview-wrap{
+  margin-bottom:32px;display:none;
+  border-radius:var(--r2);overflow:hidden;
+  border:1px solid var(--line);
+  background:#000;
+  position:relative;
+}
+#video-preview-wrap::before{
+  content:'PREVIEW';
+  position:absolute;top:10px;left:12px;
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:.12em;color:rgba(255,255,255,.4);
+  z-index:1;
+}
+#offline-video{width:100%;max-height:260px;display:block}
+
+/* ── Settings Grid ────────────────────────────────────────────────────────── */
+.settings-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin-bottom:32px;
+}
+@media(max-width:640px){.settings-grid{grid-template-columns:1fr}}
+
+.settings-card{
+  background:var(--ink2);
+  border:1px solid var(--line);
+  border-radius:var(--r2);
+  padding:20px;
+}
+.settings-card.full{grid-column:1/-1}
+
+.card-label{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;font-weight:500;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:14px;
+  display:flex;align-items:center;gap:8px;
+}
+.card-label::before{content:'';width:16px;height:1px;background:var(--line2)}
+
+/* ── Mode Tabs ────────────────────────────────────────────────────────────── */
+.mode-tabs{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:4px;
+  background:var(--ink3);border-radius:var(--r);padding:3px;
+  margin-bottom:16px;
+}
+.mode-tab{
+  background:none;border:none;
+  font-family:'Manrope',sans-serif;font-size:12px;font-weight:600;
+  color:var(--muted);cursor:pointer;
+  padding:7px;border-radius:6px;
+  transition:all .15s;
+}
+.mode-tab.active{background:var(--ink4);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+
+/* ── Fields ───────────────────────────────────────────────────────────────── */
+.field{margin-bottom:12px}
+.field:last-child{margin-bottom:0}
+.field-label{
+  font-size:11px;font-weight:600;color:var(--soft);
+  text-transform:uppercase;letter-spacing:.06em;
+  margin-bottom:5px;display:block;
+}
+.field input[type="number"],
+.field textarea{
+  width:100%;
+  background:var(--ink3);
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  color:var(--text);
+  font-family:'JetBrains Mono',monospace;
+  font-size:13px;
+  padding:8px 11px;
+  outline:none;
+  transition:border-color .15s,box-shadow .15s;
+  appearance:none;
+}
+.field input:focus,
+.field textarea:focus{
+  border-color:var(--gold);
+  box-shadow:0 0 0 3px rgba(232,169,60,.1);
+}
+.field textarea{resize:none;height:72px;font-size:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+
+/* Range slider */
+.field input[type="range"]{
+  -webkit-appearance:none;
+  width:100%;height:3px;
+  background:var(--line2);border:none;padding:0;
+  border-radius:99px;cursor:pointer;outline:none;
+}
+.field input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--gold);cursor:pointer;
+  border:2px solid var(--ink2);
+  box-shadow:0 0 0 3px rgba(232,169,60,.2);
+  transition:box-shadow .15s;
+}
+.field input[type="range"]::-webkit-slider-thumb:hover{box-shadow:0 0 0 5px rgba(232,169,60,.25)}
+.range-row{display:flex;justify-content:space-between;margin-top:4px}
+.range-row span{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted)}
+
+/* ── Format Selector ──────────────────────────────────────────────────────── */
+.fmt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fmt-opt{
+  background:var(--ink3);border:1px solid var(--line);
+  border-radius:var(--r);padding:8px 4px;
+  text-align:center;cursor:pointer;
+  transition:all .15s;
+}
+.fmt-opt:hover{border-color:var(--line2)}
+.fmt-opt.active{border-color:var(--gold);background:var(--gold-bg)}
+.fmt-opt .fmt-icon{font-size:18px;display:block;margin-bottom:3px}
+.fmt-opt .fmt-name{
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;color:var(--soft);
+}
+.fmt-opt.active .fmt-name{color:var(--gold)}
+
+/* ── Toggle ───────────────────────────────────────────────────────────────── */
+.toggle-row{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;
+}
+.toggle-info{flex:1}
+.toggle-info .tl{font-size:13px;font-weight:500;color:var(--text)}
+.toggle-info .ts{font-size:11px;color:var(--muted);margin-top:1px}
+.toggle{position:relative;width:38px;height:20px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.tslider{
+  position:absolute;cursor:pointer;inset:0;
+  background:var(--line2);border-radius:99px;transition:.2s;
+}
+.tslider::before{
+  content:'';position:absolute;
+  width:14px;height:14px;left:3px;top:3px;
+  background:var(--soft);border-radius:50%;transition:.2s;
+}
+.toggle input:checked+.tslider{background:rgba(232,169,60,.3)}
+.toggle input:checked+.tslider::before{transform:translateX(18px);background:var(--gold)}
+
+/* ── Orientation ──────────────────────────────────────────────────────────── */
+.orient-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.orient-opt{
+  background:var(--ink3);border:1.5px solid var(--line);
+  border-radius:var(--r2);padding:14px 10px;
+  text-align:center;cursor:pointer;transition:all .2s;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.orient-opt:hover{border-color:var(--line2)}
+.orient-opt.active{border-color:var(--gold);background:var(--gold-bg)}
+.orient-thumb{
+  width:36px;border-radius:3px;
+  border:1.5px solid var(--line2);
+  background:var(--ink4);
+  transition:border-color .2s;
+  display:flex;align-items:center;justify-content:center;
+}
+.orient-opt.active .orient-thumb{border-color:var(--gold)}
+.orient-thumb.land{height:22px;width:36px}
+.orient-thumb.port{height:36px;width:22px}
+.orient-thumb::after{content:'▶';font-size:7px;color:var(--line2)}
+.orient-opt.active .orient-thumb::after{color:rgba(232,169,60,.5)}
+.orient-name{font-size:12px;font-weight:600;color:var(--soft)}
+.orient-opt.active .orient-name{color:var(--gold)}
+.orient-ratio{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;color:var(--muted);
+}
+
+/* ── Progress ─────────────────────────────────────────────────────────────── */
+.progress-section{
+  background:var(--ink2);border:1px solid var(--line);
+  border-radius:var(--r2);padding:20px;
+  margin-bottom:32px;display:none;
+}
+.progress-section.show{display:block;animation:fadeUp .3s ease}
+.prog-header{
+  display:flex;justify-content:space-between;align-items:baseline;
+  margin-bottom:12px;
+}
+.prog-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:600}
+.prog-count{
+  font-family:'JetBrains Mono',monospace;
+  font-size:12px;color:var(--muted);
+}
+.prog-bar-wrap{height:3px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:10px}
+.prog-bar{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,var(--gold),var(--gold2));
+  border-radius:99px;transition:width .3s;
+}
+.prog-status{font-size:12px;color:var(--soft)}
+
+/* ── Action Buttons ───────────────────────────────────────────────────────── */
+.action-bar{
+  display:grid;
+  grid-template-columns:1fr auto auto auto;
+  gap:10px;
+  margin-bottom:40px;
+  align-items:center;
+}
+@media(max-width:600px){.action-bar{grid-template-columns:1fr;}}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font-family:'Manrope',sans-serif;font-size:13px;font-weight:700;
+  padding:11px 20px;border:none;border-radius:var(--r);
+  cursor:pointer;transition:all .15s;white-space:nowrap;
+  letter-spacing:.01em;
+}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none!important;filter:none!important}
+.btn-extract{
+  background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 100%);
+  color:var(--ink);
+  box-shadow:0 2px 12px rgba(232,169,60,.25);
+}
+.btn-extract:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 4px 20px rgba(232,169,60,.35)}
+.btn-extract:active{transform:translateY(0)}
+.btn-zip{
+  background:var(--ink3);border:1px solid var(--line2);
+  color:var(--text);
+}
+.btn-zip:hover:not(:disabled){border-color:var(--soft);color:var(--bright)}
+.btn-pdf{
+  background:var(--ink3);border:1px solid var(--gold-border);
+  color:var(--gold);
+}
+.btn-pdf:hover:not(:disabled){background:var(--gold-bg);border-color:var(--gold)}
+.btn-clear{
+  background:var(--ink3);border:1px solid var(--line);
+  color:var(--muted);
+}
+.btn-clear:hover:not(:disabled){border-color:var(--danger);color:var(--danger)}
+
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+.section-divider{
+  display:flex;align-items:center;gap:16px;
+  margin-bottom:24px;
+}
+.section-divider h2{
+  font-size:14px;font-weight:700;color:var(--text);
+  white-space:nowrap;
+}
+.section-divider::after{content:'';flex:1;height:1px;background:var(--line)}
+
+/* ── Frames Gallery ───────────────────────────────────────────────────────── */
+#frames-gallery{
+  display:none;
+  margin-bottom:40px;
+}
+#frames-gallery.show{display:block;animation:fadeUp .4s ease}
+.gallery-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+  gap:10px;
+}
+.frame-card{
+  background:var(--ink2);
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  overflow:hidden;
+  cursor:pointer;
+  transition:border-color .15s,transform .15s,box-shadow .15s;
+  position:relative;
+  group:true;
+}
+.frame-card:hover{
+  border-color:var(--gold);
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(0,0,0,.4);
+}
+.frame-card img{
+  width:100%;aspect-ratio:16/9;
+  object-fit:cover;display:block;
+  background:#000;
+}
+.frame-card-meta{
+  padding:7px 9px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.frame-num{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;color:var(--muted);
+}
+.frame-time{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;color:var(--gold);
+}
+.frame-card .hover-overlay{
+  position:absolute;inset:0;
+  background:rgba(0,0,0,.5);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .15s;
+  font-size:22px;
+}
+.frame-card:hover .hover-overlay{opacity:1}
+
+/* ── Lightbox ─────────────────────────────────────────────────────────────── */
+#lightbox{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(0,0,0,.92);
+  display:none;align-items:center;justify-content:center;
+  backdrop-filter:blur(6px);
+}
+#lightbox.show{display:flex;animation:fadeIn .2s ease}
+.lb-inner{
+  position:relative;max-width:90vw;max-height:90vh;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.lb-inner img{
+  max-width:90vw;max-height:80vh;
+  border-radius:var(--r);
+  object-fit:contain;
+  box-shadow:0 24px 80px rgba(0,0,0,.8);
+}
+.lb-meta{
+  font-family:'JetBrains Mono',monospace;
+  font-size:12px;color:rgba(255,255,255,.5);
+  text-align:center;
+}
+.lb-close{
+  position:fixed;top:20px;right:24px;
+  background:var(--ink3);border:1px solid var(--line2);
+  border-radius:50%;width:36px;height:36px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:16px;color:var(--text);
+  transition:all .15s;
+}
+.lb-close:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+.lb-nav{
+  position:fixed;top:50%;transform:translateY(-50%);
+  background:rgba(255,255,255,.08);border:1px solid var(--line2);
+  border-radius:50%;width:42px;height:42px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:18px;color:var(--text);
+  transition:all .15s;
+}
+.lb-nav:hover{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+#lb-prev{left:16px}
+#lb-next{right:16px}
+
+/* ── Toast ────────────────────────────────────────────────────────────────── */
+#toast{
+  position:fixed;bottom:28px;left:50%;
+  transform:translateX(-50%) translateY(12px);
+  background:var(--ink3);border:1px solid var(--line2);
+  border-radius:99px;padding:9px 20px;
+  font-size:13px;font-weight:500;
+  opacity:0;transition:all .25s;
+  pointer-events:none;white-space:nowrap;z-index:2000;
+  box-shadow:0 8px 32px rgba(0,0,0,.5);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.ok{border-color:rgba(74,222,128,.4);color:var(--success)}
+#toast.err{border-color:rgba(248,113,113,.4);color:var(--danger)}
+#toast.info{border-color:var(--gold-border);color:var(--gold)}
+
+/* ── Animations ───────────────────────────────────────────────────────────── */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Footer ───────────────────────────────────────────────────────────────── */
+.site-footer{
+  text-align:center;padding-top:32px;
+  border-top:1px solid var(--line);
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;color:var(--muted);
+  letter-spacing:.04em;
+}
+.site-footer span{color:var(--gold)}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="logo-row">
+      <div class="logo-mark"></div>
+      <div>
+        <div class="brand">Frame<span>Rip</span></div>
+        <div class="tagline">video frame extractor</div>
+      </div>
+    </div>
+    <div class="version-chip">v1.3.0</div>
+  </header>
+
+  <!-- Drop Zone -->
+  <div class="drop-zone" id="drop-zone">
+    <span class="drop-icon">🎬</span>
+    <div class="drop-title">Drop your video here</div>
+    <div class="drop-sub">or click to browse files</div>
+    <div class="drop-formats">MP4 &nbsp;·&nbsp; WEBM &nbsp;·&nbsp; MKV &nbsp;·&nbsp; AVI &nbsp;·&nbsp; MOV</div>
+    <div class="drop-file-name" id="drop-file-name"></div>
+    <input type="file" id="video-file-input" accept="video/*"/>
+  </div>
+
+  <!-- Video Preview -->
+  <div id="video-preview-wrap">
+    <video id="offline-video" controls></video>
+  </div>
+
+  <!-- Settings -->
+  <div class="settings-grid">
+
+    <!-- Extraction Mode -->
+    <div class="settings-card">
+      <div class="card-label">Extraction Mode</div>
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tab-interval">Interval</button>
+        <button class="mode-tab" id="tab-timestamps">Timestamps</button>
+      </div>
+
+      <div id="interval-fields">
+        <div class="field">
+          <label class="field-label">Interval (seconds)</label>
+          <input type="number" id="off-interval" value="2" min="0.05" step="0.1" max="3600"/>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label class="field-label">Start (sec)</label>
+            <input type="number" id="off-start" value="0" min="0" step="0.5"/>
+          </div>
+          <div class="field">
+            <label class="field-label">End (0 = full)</label>
+            <input type="number" id="off-end" value="0" min="0" step="1"/>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Max Frames (0 = unlimited)</label>
+          <input type="number" id="off-max" value="30" min="0" max="500"/>
+        </div>
+      </div>
+
+      <div id="timestamps-fields" style="display:none">
+        <div class="field">
+          <label class="field-label">Timestamps — seconds, one per line or comma-separated</label>
+          <textarea id="off-timestamps" placeholder="0&#10;5&#10;10.5&#10;30&#10;60"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Format -->
+    <div class="settings-card">
+      <div class="card-label">Image Format</div>
+      <div class="fmt-grid" style="margin-bottom:16px" id="fmt-grid">
+        <div class="fmt-opt active" data-fmt="image/png">
+          <span class="fmt-icon">🖼</span>
+          <span class="fmt-name">PNG</span>
+        </div>
+        <div class="fmt-opt" data-fmt="image/jpeg">
+          <span class="fmt-icon">📷</span>
+          <span class="fmt-name">JPG</span>
+        </div>
+        <div class="fmt-opt" data-fmt="image/webp">
+          <span class="fmt-icon">✨</span>
+          <span class="fmt-name">WebP</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Quality (JPG / WebP) — <span id="qual-val" style="color:var(--gold);font-family:'JetBrains Mono',monospace">92</span>%</label>
+        <input type="range" id="off-quality" min="10" max="100" value="92"/>
+        <div class="range-row"><span>10%</span><span>100%</span></div>
+      </div>
+
+      <div style="margin-top:14px">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="tl">Timestamp overlay</div>
+            <div class="ts">Burn time into each frame</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="off-overlay"/>
+            <span class="tslider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- PDF Orientation -->
+    <div class="settings-card full">
+      <div class="card-label">PDF Orientation</div>
+      <div class="orient-grid" id="orient-grid">
+        <div class="orient-opt" data-orient="portrait">
+          <div class="orient-thumb port"></div>
+          <div class="orient-name">Portrait</div>
+          <div class="orient-ratio">9 : 16 &nbsp;·&nbsp; A4 tall</div>
+        </div>
+        <div class="orient-opt active" data-orient="landscape">
+          <div class="orient-thumb land"></div>
+          <div class="orient-name">Landscape</div>
+          <div class="orient-ratio">16 : 9 &nbsp;·&nbsp; A4 wide</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .settings-grid -->
+
+  <!-- Progress -->
+  <div class="progress-section" id="progress-section">
+    <div class="prog-header">
+      <div class="prog-title" id="prog-title">Extracting frames…</div>
+      <div class="prog-count" id="prog-count">0 / 0</div>
+    </div>
+    <div class="prog-bar-wrap"><div class="prog-bar" id="prog-bar"></div></div>
+    <div class="prog-status" id="prog-status">Starting…</div>
+  </div>
+
+  <!-- Action Bar -->
+  <div class="action-bar">
+    <button class="btn btn-extract" id="btn-extract" disabled>
+      <span>▶</span> Extract Frames
+    </button>
+    <button class="btn btn-zip" id="btn-zip" disabled>↓ ZIP</button>
+    <button class="btn btn-pdf" id="btn-pdf" disabled>⬡ PDF</button>
+    <button class="btn btn-clear" id="btn-clear" disabled>✕ Clear</button>
+  </div>
+
+  <!-- Frames Gallery -->
+  <div id="frames-gallery">
+    <div class="section-divider"><h2 id="gallery-title">Extracted Frames</h2></div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+  </div>
+
+  <footer class="site-footer">
+    Made with <span>♥</span> &nbsp;·&nbsp; FrameRip v1.3.0 &nbsp;·&nbsp; All processing is local — no uploads
+  </footer>
+
+</div><!-- .page -->
+
+<!-- Lightbox -->
+<div id="lightbox">
+  <button class="lb-close" id="lb-close">✕</button>
+  <button class="lb-nav" id="lb-prev">‹</button>
+  <button class="lb-nav" id="lb-next">›</button>
+  <div class="lb-inner">
+    <img id="lb-img" src="" alt="Frame preview"/>
+    <div class="lb-meta" id="lb-meta"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// ZIP — pure JS, no deps
+// ═══════════════════════════════════════════════════════════════════════════
+const crc32Table=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c;}return t;})();
+function crc32(bytes){let crc=-1>>>0;for(let i=0;i<bytes.length;i++)crc=crc32Table[(crc^bytes[i])&0xff]^(crc>>>8);return(~crc)>>>0;}
+function u16(n){return[(n)&0xff,(n>>8)&0xff];}
+function u32(n){return[(n)&0xff,(n>>8)&0xff,(n>>16)&0xff,(n>>24)&0xff];}
+function concat(arrays){const total=arrays.reduce((s,a)=>s+a.length,0);const out=new Uint8Array(total);let off=0;for(const a of arrays){out.set(a,off);off+=a.length;}return out;}
+function buildZip(files){const enc=new TextEncoder();const locals=[];const offsets=[];let offset=0;for(const file of files){const nameB=enc.encode(file.name);const crc=crc32(file.data);const sz=file.data.length;const hdr=new Uint8Array([0x50,0x4b,0x03,0x04,0x14,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,...u32(crc),...u32(sz),...u32(sz),...u16(nameB.length),0x00,0x00,...nameB]);offsets.push(offset);locals.push(hdr,file.data);offset+=hdr.length+sz;file._nameB=nameB;file._crc=crc;}const cds=[];let cdSz=0;const cdStart=offset;for(let i=0;i<files.length;i++){const{_nameB:nameB,_crc:crc,data}=files[i];const sz=data.length;const cd=new Uint8Array([0x50,0x4b,0x01,0x02,0x14,0x00,0x14,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,...u32(crc),...u32(sz),...u32(sz),...u16(nameB.length),0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x20,0x00,0x00,0x00,...u32(offsets[i]),...nameB]);cds.push(cd);cdSz+=cd.length;}const eocd=new Uint8Array([0x50,0x4b,0x05,0x06,0x00,0x00,0x00,0x00,...u16(files.length),...u16(files.length),...u32(cdSz),...u32(cdStart),0x00,0x00]);return concat([...locals,...cds,eocd]);}
+function dataURLtoUint8(dataURL){const b64=dataURL.split(',')[1];const bin=atob(b64);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PDF — pure JS, no deps
+// ═══════════════════════════════════════════════════════════════════════════
+class FramePDF{constructor(opts){opts=opts||{};this.landscape=!!opts.landscape;const W=841.89,H=595.28;this.pw=this.landscape?W:H;this.ph=this.landscape?H:W;this.margin=20;this._frames=[];}addFrame(dataUrl,timestamp,index){this._frames.push({dataUrl,timestamp,index});}async download(filename){const bytes=await this._generate();const blob=new Blob([bytes],{type:'application/pdf'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename||'frames.pdf';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(()=>URL.revokeObjectURL(url),10000);}async _generate(){const imgs=await Promise.all(this._frames.map(f=>this._toJpeg(f.dataUrl)));const buf=[];const push=str=>{for(let i=0;i<str.length;i++)buf.push(str.charCodeAt(i));};const pushBytes=arr=>{for(let i=0;i<arr.length;i++)buf.push(arr[i]);};const pushLine=str=>push(str+'\n');const tell=()=>buf.length;const n=this._frames.length;const OBJ_CATALOG=1,OBJ_PAGES=2;const oPage=i=>3+i,oImage=i=>3+n+i,oCont=i=>3+2*n+i,NOBJ=3+3*n;const xref=new Array(NOBJ+1).fill(0);const beginObj=id=>{xref[id]=tell();pushLine(id+' 0 obj');};const endObj=()=>{pushLine('endobj');push('\n');};const fmtTime=s=>{if(!isFinite(s))return'';const m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0');};const escapePdf=s=>s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');pushLine('%PDF-1.4');pushBytes([0x25,0xC2,0xA5,0xC2,0xB1,0xC3,0xAB,0x0A]);for(let i=0;i<n;i++){const img=imgs[i];beginObj(oImage(i));pushLine('<<');pushLine('/Type /XObject');pushLine('/Subtype /Image');pushLine('/Width '+img.w);pushLine('/Height '+img.h);pushLine('/ColorSpace /DeviceRGB');pushLine('/BitsPerComponent 8');pushLine('/Filter /DCTDecode');pushLine('/Length '+img.bytes.length);pushLine('>>');pushLine('stream');pushBytes(img.bytes);push('\n');pushLine('endstream');endObj();}for(let i=0;i<n;i++){const frame=this._frames[i];const img=imgs[i];const m=this.margin;const pw=this.pw,ph=this.ph;const maxW=pw-2*m,maxH=ph-2*m-18;const ar=img.w/img.h;let iw=maxW,ih=iw/ar;if(ih>maxH){ih=maxH;iw=ih*ar;}const ix=((pw-iw)/2).toFixed(2);const iy=(ph-m-ih).toFixed(2);const label='Frame '+(frame.index+1)+'   '+fmtTime(frame.timestamp);const lx=((pw-label.length*5.5)/2).toFixed(2);const ly=(m-4).toFixed(2);let cs='q\n'+iw.toFixed(2)+' 0 0 '+ih.toFixed(2)+' '+ix+' '+iy+' cm\n/Im'+i+' Do\nQ\nBT\n/F1 9 Tf\n0.45 0.45 0.50 rg\n'+lx+' '+ly+' Td\n('+escapePdf(label)+') Tj\nET\n';const csBytes=[];for(let k=0;k<cs.length;k++)csBytes.push(cs.charCodeAt(k));beginObj(oCont(i));pushLine('<< /Length '+csBytes.length+' >>');pushLine('stream');pushBytes(csBytes);push('\n');pushLine('endstream');endObj();}for(let i=0;i<n;i++){beginObj(oPage(i));pushLine('<<');pushLine('/Type /Page');pushLine('/Parent '+OBJ_PAGES+' 0 R');pushLine('/MediaBox [0 0 '+this.pw.toFixed(2)+' '+this.ph.toFixed(2)+']');pushLine('/Resources <<');pushLine('  /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>');pushLine('  /XObject << /Im'+i+' '+oImage(i)+' 0 R >>');pushLine('>>');pushLine('/Contents '+oCont(i)+' 0 R');pushLine('>>');endObj();}beginObj(OBJ_PAGES);push('<<\n/Type /Pages\n/Count '+n+'\n/Kids [');for(let i=0;i<n;i++)push(' '+oPage(i)+' 0 R');push(' ]\n>>\n');endObj();beginObj(OBJ_CATALOG);pushLine('<< /Type /Catalog /Pages '+OBJ_PAGES+' 0 R >>');endObj();const xrefOffset=tell();pushLine('xref');pushLine('0 '+(NOBJ+1));push('0000000000 65535 f \n');for(let id=1;id<=NOBJ;id++)push(String(xref[id]).padStart(10,'0')+' 00000 n \n');pushLine('trailer');pushLine('<< /Size '+(NOBJ+1)+' /Root '+OBJ_CATALOG+' 0 R >>');pushLine('startxref');pushLine(String(xrefOffset));push('%%EOF');return new Uint8Array(buf);}_toJpeg(dataUrl){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||img.width||1280;c.height=img.naturalHeight||img.height||720;c.getContext('2d').drawImage(img,0,0);const jpegUrl=c.toDataURL('image/jpeg',0.92);const b64=jpegUrl.split(',')[1];const bin=atob(b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);resolve({bytes,w:c.width,h:c.height});};img.onerror=()=>reject(new Error('img load failed'));img.src=dataUrl;});}}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// APP
+// ═══════════════════════════════════════════════════════════════════════════
+const $=id=>document.getElementById(id);
+let frames=[];
+let videoLoaded=false;
+let selectedFmt='image/png';
+let pdfLandscape=true;
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg,type=''){
+  const el=$('toast');
+  el.textContent=msg;
+  el.className='toast show'+(type?' '+type:'');
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>{el.className='toast';},3200);
+}
+
+// ── Time format ────────────────────────────────────────────────────────────
+function fmtSec(s){
+  if(!isFinite(s))return'??:??';
+  const m=Math.floor(s/60);
+  return String(m).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0');
+}
+
+// ── Drop zone ──────────────────────────────────────────────────────────────
+const dropZone=$('drop-zone');
+const fileInput=$('video-file-input');
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover');});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault();dropZone.classList.remove('dragover');
+  const f=e.dataTransfer.files[0];
+  if(f&&f.type.startsWith('video/'))loadFile(f);
+  else toast('Please drop a video file','err');
+});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])loadFile(fileInput.files[0]);});
+
+function loadFile(file){
+  $('drop-file-name').textContent=file.name;
+  const vid=$('offline-video');
+  if(vid.src&&vid.src.startsWith('blob:'))URL.revokeObjectURL(vid.src);
+  vid.src=URL.createObjectURL(file);
+  vid.style.display='block';
+  $('video-preview-wrap').style.display='block';
+  vid.load();
+  vid.onloadedmetadata=()=>{
+    videoLoaded=true;
+    $('btn-extract').disabled=false;
+    toast('Loaded: '+file.name.slice(0,50),'ok');
+  };
+  vid.onerror=()=>toast('Cannot load video — try another format','err');
+}
+
+// ── Mode tabs ──────────────────────────────────────────────────────────────
+$('tab-interval').addEventListener('click',()=>{
+  $('tab-interval').classList.add('active');
+  $('tab-timestamps').classList.remove('active');
+  $('interval-fields').style.display='';
+  $('timestamps-fields').style.display='none';
+});
+$('tab-timestamps').addEventListener('click',()=>{
+  $('tab-timestamps').classList.add('active');
+  $('tab-interval').classList.remove('active');
+  $('timestamps-fields').style.display='';
+  $('interval-fields').style.display='none';
+});
+
+// ── Format grid ────────────────────────────────────────────────────────────
+document.querySelectorAll('#fmt-grid .fmt-opt').forEach(opt=>{
+  opt.addEventListener('click',()=>{
+    document.querySelectorAll('#fmt-grid .fmt-opt').forEach(o=>o.classList.remove('active'));
+    opt.classList.add('active');
+    selectedFmt=opt.dataset.fmt;
+  });
+});
+
+// ── Quality slider ─────────────────────────────────────────────────────────
+$('off-quality').addEventListener('input',e=>{$('qual-val').textContent=e.target.value;});
+
+// ── Orientation ────────────────────────────────────────────────────────────
+document.querySelectorAll('#orient-grid .orient-opt').forEach(opt=>{
+  opt.addEventListener('click',()=>{
+    document.querySelectorAll('#orient-grid .orient-opt').forEach(o=>o.classList.remove('active'));
+    opt.classList.add('active');
+    pdfLandscape=opt.dataset.orient==='landscape';
+  });
+});
+
+// ── Build timestamps ───────────────────────────────────────────────────────
+function buildTimestamps(){
+  const isInterval=$('tab-interval').classList.contains('active');
+  const duration=$('offline-video').duration||0;
+  if(!isInterval){
+    return($('off-timestamps').value||'').replace(/\n/g,',').split(',')
+      .map(s=>parseFloat(s.trim())).filter(v=>!isNaN(v)&&v>=0&&v<=duration);
+  }
+  const interval=Math.max(0.05,parseFloat($('off-interval').value)||1);
+  const start=Math.max(0,parseFloat($('off-start').value)||0);
+  let end=parseFloat($('off-end').value)||0;
+  const maxF=parseInt($('off-max').value)||0;
+  if(!end||end>duration)end=duration;
+  const stamps=[];
+  for(let t=start;t<=end+0.0001;t=parseFloat((t+interval).toFixed(6))){
+    stamps.push(parseFloat(t.toFixed(4)));
+    if(maxF>0&&stamps.length>=maxF)break;
+  }
+  return stamps;
+}
+
+// ── Seek helper ────────────────────────────────────────────────────────────
+function seekTo(video,time){
+  return new Promise(resolve=>{
+    if(Math.abs(video.currentTime-time)<0.05){resolve();return;}
+    let done=false;
+    const cb=()=>{if(done)return;done=true;video.removeEventListener('seeked',cb);resolve();};
+    video.addEventListener('seeked',cb);
+    video.currentTime=time;
+    setTimeout(()=>{if(!done){done=true;resolve();}},2500);
+  });
+}
+
+// ── Draw frame ─────────────────────────────────────────────────────────────
+function drawFrame(video,overlay){
+  const w=video.videoWidth||1280,h=video.videoHeight||720;
+  const c=document.createElement('canvas');
+  c.width=w;c.height=h;
+  const ctx=c.getContext('2d');
+  ctx.drawImage(video,0,0,w,h);
+  if(overlay){
+    const label=fmtSec(video.currentTime);
+    const fs=Math.max(16,Math.round(h*0.028));
+    ctx.font='bold '+fs+'px monospace';
+    const tw=ctx.measureText(label).width;
+    ctx.fillStyle='rgba(0,0,0,0.65)';
+    ctx.fillRect(10,h-fs-16,tw+18,fs+12);
+    ctx.fillStyle='#ffffff';
+    ctx.fillText(label,19,h-10);
+  }
+  return c;
+}
+
+// ── Progress helpers ───────────────────────────────────────────────────────
+function showProgress(show){
+  $('progress-section').classList.toggle('show',show);
+}
+function setProgress(pct,label,count){
+  $('prog-bar').style.width=pct+'%';
+  $('prog-title').textContent=label;
+  $('prog-count').textContent=count;
+}
+
+// ── Extract ────────────────────────────────────────────────────────────────
+$('btn-extract').addEventListener('click',async()=>{
+  if(!videoLoaded)return;
+  const video=$('offline-video');
+  const mimeType=selectedFmt;
+  const quality=parseInt($('off-quality').value)/100;
+  const overlay=$('off-overlay').checked;
+  const stamps=buildTimestamps();
+  if(!stamps.length){toast('No valid timestamps — adjust settings','err');return;}
+
+  frames=[];
+  $('btn-extract').disabled=true;
+  $('btn-zip').disabled=true;
+  $('btn-pdf').disabled=true;
+  $('btn-clear').disabled=true;
+  $('gallery-grid').innerHTML='';
+  $('frames-gallery').classList.remove('show');
+  showProgress(true);
+  setProgress(0,'Extracting frames…','0 / '+stamps.length);
+  video.pause();
+
+  for(let i=0;i<stamps.length;i++){
+    await seekTo(video,stamps[i]);
+    await new Promise(r=>setTimeout(r,80));
+    const canvas=drawFrame(video,overlay);
+    const dataUrl=canvas.toDataURL(mimeType,quality);
+    const t=parseFloat(video.currentTime.toFixed(4));
+    frames.push({dataUrl,timestamp:t,index:i});
+
+    // Add to gallery
+    const card=document.createElement('div');
+    card.className='frame-card';
+    card.innerHTML=
+      '<img src="'+dataUrl+'" loading="lazy" alt="Frame '+(i+1)+'"/>'+
+      '<div class="frame-card-meta">'+
+        '<span class="frame-num">#'+(i+1)+'</span>'+
+        '<span class="frame-time">'+fmtSec(t)+'</span>'+
+      '</div>'+
+      '<div class="hover-overlay">🔍</div>';
+    card.addEventListener('click',()=>openLightbox(i));
+    $('gallery-grid').appendChild(card);
+
+    const pct=Math.round(((i+1)/stamps.length)*100);
+    setProgress(pct,'Extracting frame '+(i+1)+' of '+stamps.length+'…',(i+1)+' / '+stamps.length);
+    if(!$('frames-gallery').classList.contains('show'))$('frames-gallery').classList.add('show');
+    await new Promise(r=>setTimeout(r,16));
+  }
+
+  setProgress(100,'Done — '+frames.length+' frames extracted',frames.length+' / '+stamps.length);
+  $('gallery-title').textContent='Extracted Frames ('+frames.length+')';
+  $('btn-extract').disabled=false;
+  $('btn-zip').disabled=false;
+  $('btn-pdf').disabled=false;
+  $('btn-clear').disabled=false;
+  toast('Extracted '+frames.length+' frames!','ok');
+});
+
+// ── ZIP ────────────────────────────────────────────────────────────────────
+$('btn-zip').addEventListener('click',()=>{
+  if(!frames.length)return;
+  const ext=selectedFmt==='image/png'?'png':selectedFmt==='image/jpeg'?'jpg':'webp';
+  toast('Building ZIP…','info');
+  try{
+    const files=frames.map((f,i)=>({
+      name:'frame_'+String(i+1).padStart(4,'0')+'_t'+f.timestamp.toFixed(2)+'s.'+ext,
+      data:dataURLtoUint8(f.dataUrl)
+    }));
+    const zipData=buildZip(files);
+    const blob=new Blob([zipData],{type:'application/zip'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='frames_'+Date.now()+'.zip';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),8000);
+    toast('ZIP downloaded ('+frames.length+' frames)','ok');
+  }catch(e){toast('ZIP failed: '+e.message,'err');}
+});
+
+// ── PDF ────────────────────────────────────────────────────────────────────
+$('btn-pdf').addEventListener('click',async()=>{
+  if(!frames.length)return;
+  const orient=pdfLandscape?'landscape':'portrait';
+  toast('Building PDF ('+frames.length+' pages, '+orient+')…','info');
+  try{
+    const pdf=new FramePDF({landscape:pdfLandscape});
+    frames.forEach(f=>pdf.addFrame(f.dataUrl,f.timestamp,f.index));
+    await pdf.download('frames_'+orient+'_'+Date.now()+'.pdf');
+    toast('PDF downloaded ('+frames.length+' pages)','ok');
+  }catch(e){
+    console.error(e);
+    toast('PDF failed: '+e.message,'err');
+  }
+});
+
+// ── Clear ──────────────────────────────────────────────────────────────────
+$('btn-clear').addEventListener('click',()=>{
+  frames=[];
+  $('gallery-grid').innerHTML='';
+  $('frames-gallery').classList.remove('show');
+  showProgress(false);
+  $('btn-zip').disabled=true;
+  $('btn-pdf').disabled=true;
+  $('btn-clear').disabled=true;
+  toast('Cleared');
+});
+
+// ── Lightbox ───────────────────────────────────────────────────────────────
+let lbIndex=0;
+function openLightbox(i){
+  lbIndex=i;
+  updateLightbox();
+  $('lightbox').classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function updateLightbox(){
+  const f=frames[lbIndex];
+  $('lb-img').src=f.dataUrl;
+  $('lb-meta').textContent='Frame '+(f.index+1)+' · '+fmtSec(f.timestamp)+' · '+(lbIndex+1)+' / '+frames.length;
+}
+function closeLightbox(){
+  $('lightbox').classList.remove('show');
+  document.body.style.overflow='';
+}
+$('lb-close').addEventListener('click',closeLightbox);
+$('lightbox').addEventListener('click',e=>{if(e.target===$('lightbox'))closeLightbox();});
+$('lb-prev').addEventListener('click',()=>{lbIndex=(lbIndex-1+frames.length)%frames.length;updateLightbox();});
+$('lb-next').addEventListener('click',()=>{lbIndex=(lbIndex+1)%frames.length;updateLightbox();});
+document.addEventListener('keydown',e=>{
+  if(!$('lightbox').classList.contains('show'))return;
+  if(e.key==='Escape')closeLightbox();
+  if(e.key==='ArrowLeft'){lbIndex=(lbIndex-1+frames.length)%frames.length;updateLightbox();}
+  if(e.key==='ArrowRight'){lbIndex=(lbIndex+1)%frames.length;updateLightbox();}
+});
+</script>
+</body>
+</html>
